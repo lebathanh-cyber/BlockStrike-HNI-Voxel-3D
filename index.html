@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BlockStrike HNI Voxel 2D</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg: #11161f;
@@ -15,7 +16,6 @@
       --green: #22c55e;
       --red: #ef4444;
       --yellow: #f59e0b;
-      --purple: #a855f7;
     }
     * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
     body {
@@ -52,7 +52,6 @@
     .title {
       font-size: 28px;
       font-weight: 800;
-      letter-spacing: 0.5px;
       color: #fff;
       text-align: center;
     }
@@ -73,7 +72,6 @@
       font-size: 14px;
       outline: none;
     }
-    input:focus, select:focus { border-color: var(--accent); }
     .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
     .row > * { flex: 1; min-width: 140px; }
     button {
@@ -83,10 +81,7 @@
       font-weight: 700;
       cursor: pointer;
       font-size: 14px;
-      transition: transform 0.08s ease, opacity 0.15s ease;
     }
-    button:active { transform: scale(0.97); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-primary { background: var(--accent); color: #08121c; }
     .btn-green { background: var(--green); color: #07190e; }
     .btn-red { background: var(--red); color: #fff; }
@@ -126,7 +121,6 @@
       font-size: 13px;
       display: flex;
       justify-content: space-between;
-      align-items: center;
       margin-bottom: 8px;
     }
     .player-pill {
@@ -137,7 +131,6 @@
       margin-bottom: 5px;
       display: flex;
       justify-content: space-between;
-      align-items: center;
     }
     .status-bar {
       font-size: 12px;
@@ -157,7 +150,6 @@
       display: block;
       background: #2f3b28;
       cursor: crosshair;
-      box-shadow: 0 0 40px rgba(0,0,0,0.6);
     }
     #hud {
       position: absolute;
@@ -168,12 +160,13 @@
       flex-direction: column;
       justify-content: space-between;
     }
-    .hud-top {
+    .hud-top, .hud-bottom {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 12px;
     }
+    .hud-bottom { align-items: flex-end; }
     .hud-badge {
       background: rgba(15, 21, 32, 0.85);
       border: 1px solid #334155;
@@ -182,24 +175,13 @@
       font-size: 13px;
       font-weight: 700;
     }
-    #killFeed {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      align-items: flex-end;
-    }
+    #killFeed { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
     .kill-item {
       background: rgba(15, 21, 32, 0.82);
       padding: 4px 10px;
       border-radius: 6px;
       font-size: 12px;
       border-left: 3px solid var(--yellow);
-    }
-    .hud-bottom {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 12px;
     }
     .hp-bar {
       width: 180px;
@@ -210,11 +192,7 @@
       margin-top: 4px;
       border: 1px solid #334155;
     }
-    .hp-fill {
-      height: 100%;
-      background: var(--green);
-      transition: width 0.1s linear;
-    }
+    .hp-fill { height: 100%; background: var(--green); }
     .overlay-modal {
       position: absolute;
       inset: 0;
@@ -225,40 +203,20 @@
       z-index: 30;
     }
     .overlay-modal.active { display: flex; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-      margin-top: 8px;
-    }
-    th, td {
-      padding: 8px;
-      text-align: left;
-      border-bottom: 1px solid #2c3852;
-    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th, td { padding: 8px; text-align: left; border-bottom: 1px solid #2c3852; }
     th { color: var(--muted); }
-    .hint {
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.5;
-      margin-top: 10px;
-      background: #101520;
-      padding: 10px;
-      border-radius: 8px;
-      border: 1px dashed #3b4966;
-    }
   </style>
 </head>
 <body>
 
-  <!-- MÀN HÌNH ĐĂNG NHẬP -->
   <div id="loginScreen" class="screen active">
     <div class="card">
       <div class="title">BlockStrike HNI Voxel 2D</div>
       <div class="subtitle">Bắn súng 2D phong cách Half-Life • Tạo hình khối vuông Minecraft</div>
 
       <label for="playerName">Tên người chơi</label>
-      <input id="playerName" type="text" maxlength="16" placeholder="Nhập tên của bạn (VD: ThanhHNI)..." />
+      <input id="playerName" type="text" maxlength="16" placeholder="Nhập tên của bạn..." />
 
       <div class="row">
         <div>
@@ -271,16 +229,10 @@
         <button id="btnCreateRoom" class="btn-green">Tạo phòng mới</button>
         <button id="btnJoinRoom" class="btn-primary">Vào phòng</button>
       </div>
-
-      <div class="hint">
-        <strong>Chơi nhiều máy (LAN / WiFi / Internet):</strong><br/>
-        Mặc định code dùng chế độ <b>Local/Offline Bot</b> nếu chưa dán cấu hình Firebase. Để 2 máy khác nhau vào chung phòng, hãy dán <code>firebaseConfig</code> của bạn vào đầu thẻ <code>&lt;script&gt;</code> trong file <code>index.html</code> này.
-      </div>
-      <div id="connStatus" class="status-bar">Đang kiểm tra kết nối mạng...</div>
+      <div id="connStatus" class="status-bar">Đang khởi tạo kết nối P2P...</div>
     </div>
   </div>
 
-  <!-- SẢNH CHỜ (LOBBY) -->
   <div id="lobbyScreen" class="screen">
     <div class="card wide">
       <div class="room-header">
@@ -318,7 +270,6 @@
             <option value="10">10 Kills</option>
             <option value="20" selected>20 Kills</option>
             <option value="30">30 Kills</option>
-            <option value="50">50 Kills</option>
           </select>
         </div>
       </div>
@@ -334,7 +285,6 @@
     </div>
   </div>
 
-  <!-- MÀN HÌNH GAME -->
   <div id="gameContainer">
     <canvas id="gameCanvas" width="1100" height="650"></canvas>
     <div id="hud">
@@ -358,20 +308,18 @@
     </div>
   </div>
 
-  <!-- CỬA HÀNG SÚNG (B) -->
   <div id="shopModal" class="overlay-modal">
     <div class="card">
       <h2>Cửa hàng vũ khí (Phím B để đóng)</h2>
       <div class="row" style="flex-direction:column">
-        <button class="btn-dark" onclick="buyWeapon('knife')">1. Dao găm (Miễn phí) — Cận chiến nhanh</button>
-        <button class="btn-dark" onclick="buyWeapon('pistol')">2. Súng lục USP ($200) — Cân bằng</button>
-        <button class="btn-dark" onclick="buyWeapon('ak47')">3. AK-47 ($1200) — Sát thương cao, bắn liên thanh</button>
-        <button class="btn-dark" onclick="buyWeapon('shotgun')">4. Shotgun ($900) — 5 viên tỏa gần cực mạnh</button>
+        <button class="btn-dark" onclick="buyWeapon('knife')">1. Dao găm (Miễn phí)</button>
+        <button class="btn-dark" onclick="buyWeapon('pistol')">2. Súng lục ($200)</button>
+        <button class="btn-dark" onclick="buyWeapon('ak47')">3. AK-47 ($1200)</button>
+        <button class="btn-dark" onclick="buyWeapon('shotgun')">4. Shotgun ($900)</button>
       </div>
     </div>
   </div>
 
-  <!-- BẢNG ĐIỂM (TAB) -->
   <div id="scoreModal" class="overlay-modal">
     <div class="card wide">
       <h2>Bảng điểm — BlockStrike HNI Voxel 2D</h2>
@@ -384,37 +332,7 @@
     </div>
   </div>
 
-  <!-- Firebase Realtime SDK (Dán config thật của bạn vào dưới để chơi online nhiều máy) -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, get, update, onValue, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
-    // =========================================================================
-    // CẤU HÌNH FIREBASE REALTIME DATABASE (BẮT BUỘC ĐỂ 2 MÁY THẤY NHAU)
-    // Hãy thay các giá trị bên dưới bằng firebaseConfig của project bạn.
-    // =========================================================================
-    const firebaseConfig = {
-      apiKey: "PASTE_YOUR_API_KEY",
-      authDomain: "PASTE_YOUR_PROJECT.firebaseapp.com",
-      databaseURL: "PASTE_YOUR_DATABASE_URL",
-      projectId: "PASTE_YOUR_PROJECT_ID",
-      storageBucket: "PASTE_YOUR_BUCKET",
-      messagingSenderId: "PASTE_YOUR_SENDER_ID",
-      appId: "PASTE_YOUR_APP_ID"
-    };
-
-    const isFirebaseConfigured = !firebaseConfig.databaseURL.startsWith("PASTE_");
-    let db = null;
-    if (isFirebaseConfigured) {
-      try {
-        const app = initializeApp(firebaseConfig);
-        db = getDatabase(app);
-      } catch (e) {
-        console.warn("Firebase init lỗi, chuyển sang chế độ Local:", e);
-      }
-    }
-
-    // ==================== HẰNG SỐ & TRẠNG THÁI GAME ====================
+  <script>
     const TEAMS = [
       { id: 0, name: "Đỏ - CT", color: "#ef4444", spawn: { x: 90, y: 90 } },
       { id: 1, name: "Xanh - T", color: "#3b82f6", spawn: { x: 1010, y: 560 } },
@@ -439,15 +357,19 @@
       { x: 420, y: 525, w: 260, h: 45 }
     ];
 
-    const canvas = document.getElementById("gameCanvas");
+    const $ = (id) => document.getElementById(id);
+    const canvas = $("gameCanvas");
     const ctx = canvas.getContext("2d");
 
     const state = {
-      myId: "p_" + Math.random().toString(36).slice(2, 9),
+      myId: "p_" + Math.random().toString(36).slice(2, 8),
       myName: "",
       roomCode: "",
       isHost: false,
       inGame: false,
+      peer: null,
+      conns: [],
+      hostConn: null,
       roomData: {
         teamCount: 2,
         maxPerTeam: 4,
@@ -464,27 +386,15 @@
       money: 800,
       lastShot: 0,
       reloading: false,
-      lastSync: 0,
-      unsubRoom: null
+      lastSync: 0
     };
 
-    // ==================== TIỆN ÍCH ====================
-    const $ = (id) => document.getElementById(id);
-    const connStatus = $("connStatus");
-    connStatus.textContent = db
-      ? "Chế độ: Online Realtime (Đã kết nối Firebase)"
-      : "Chế độ: Local / Chơi với Bot (Chưa gắn firebaseConfig)";
-
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get("room")) {
-      $("joinCode").value = urlParams.get("room").toUpperCase();
-    }
+    if (urlParams.get("room")) $("joinCode").value = urlParams.get("room").toUpperCase();
 
-    function genRoomCode() {
-      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let code = "";
-      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-      return code;
+    function genCode() {
+      const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      return Array.from({ length: 6 }, () => c[Math.floor(Math.random() * c.length)]).join("");
     }
 
     function showScreen(id) {
@@ -493,68 +403,32 @@
     }
 
     function addKillFeed(text) {
-      const feed = $("killFeed");
       const el = document.createElement("div");
       el.className = "kill-item";
       el.textContent = text;
-      feed.prepend(el);
+      $("killFeed").prepend(el);
       setTimeout(() => el.remove(), 4000);
     }
 
-    function playBeep(freq = 320, duration = 0.05) {
-      try {
-        const ac = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ac.createOscillator();
-        const gain = ac.createGain();
-        osc.type = "square";
-        osc.frequency.value = freq;
-        gain.gain.value = 0.04;
-        osc.connect(gain);
-        gain.connect(ac.destination);
-        osc.start();
-        osc.stop(ac.currentTime + duration);
-      } catch {}
-    }
-
-    // ==================== QUẢN LÝ PHÒNG ====================
-    async function syncRoomMeta() {
-      if (db && state.roomCode) {
-        await update(ref(db, `rooms/${state.roomCode}`), {
-          teamCount: state.roomData.teamCount,
-          maxPerTeam: state.roomData.maxPerTeam,
-          winScore: state.roomData.winScore,
-          started: state.roomData.started,
-          scores: state.roomData.scores
-        });
-      }
+    function broadcastRoom() {
+      const payload = { type: "ROOM_SYNC", roomData: state.roomData };
+      state.conns.forEach(c => { if (c.open) c.send(payload); });
       renderLobby();
     }
 
-    async function syncPlayer(p) {
-      if (db && state.roomCode) {
-        await set(ref(db, `rooms/${state.roomCode}/players/${p.id}`), p);
-      }
-    }
-
-    function subscribeRoom(code) {
-      if (!db) return;
-      if (state.unsubRoom) state.unsubRoom();
-      const roomRef = ref(db, `rooms/${code}`);
-      state.unsubRoom = onValue(roomRef, (snap) => {
-        const val = snap.val();
-        if (!val) return;
-        state.roomData = {
-          teamCount: val.teamCount || 2,
-          maxPerTeam: val.maxPerTeam || 4,
-          winScore: val.winScore || 20,
-          started: !!val.started,
-          players: val.players || {},
-          scores: val.scores || [0, 0, 0, 0]
-        };
-        if (state.roomData.started && !state.inGame) {
-          startMatchLocal();
-        }
-        renderLobby();
+    function initPeer(customId = null) {
+      return new Promise((resolve, reject) => {
+        if (state.peer) state.peer.destroy();
+        const p = customId ? new Peer("bshni_" + customId) : new Peer();
+        state.peer = p;
+        p.on("open", () => {
+          $("connStatus").textContent = "Sẵn sàng kết nối trực tiếp (PeerJS)";
+          resolve(p);
+        });
+        p.on("error", (err) => {
+          $("connStatus").textContent = "Lỗi kết nối P2P: " + err.type;
+          reject(err);
+        });
       });
     }
 
@@ -562,26 +436,51 @@
       const name = $("playerName").value.trim();
       if (!name) return alert("Vui lòng nhập tên người chơi!");
       state.myName = name;
-      state.roomCode = genRoomCode();
+      state.roomCode = genCode();
       state.isHost = true;
-      const me = {
-        id: state.myId, name, team: 0, isBot: false,
-        x: TEAMS[0].spawn.x, y: TEAMS[0].spawn.y, angle: 0,
-        hp: 100, kills: 0, deaths: 0, alive: true, weapon: "pistol"
-      };
-      state.roomData = {
-        teamCount: 2, maxPerTeam: 4, winScore: 20, started: false,
-        scores: [0, 0, 0, 0],
-        players: { [me.id]: me }
-      };
-      if (db) {
-        await set(ref(db, `rooms/${state.roomCode}`), state.roomData);
-        onDisconnect(ref(db, `rooms/${state.roomCode}/players/${me.id}`)).remove();
-        subscribeRoom(state.roomCode);
-      }
-      $("displayRoomCode").textContent = state.roomCode;
-      showScreen("lobbyScreen");
-      renderLobby();
+
+      try {
+        const peer = await initPeer(state.roomCode);
+        peer.on("connection", (conn) => {
+          state.conns.push(conn);
+          conn.on("open", () => conn.send({ type: "ROOM_SYNC", roomData: state.roomData }));
+          conn.on("data", (msg) => {
+            if (msg.type === "JOIN") {
+              const p = msg.player;
+              state.roomData.players[p.id] = p;
+              broadcastRoom();
+            } else if (msg.type === "PLAYER_UPDATE") {
+              if (state.roomData.players[msg.player.id]) {
+                state.roomData.players[msg.player.id] = msg.player;
+              }
+            } else if (msg.type === "CHANGE_TEAM") {
+              const p = state.roomData.players[msg.playerId];
+              if (p) {
+                p.team = msg.teamId;
+                p.x = TEAMS[msg.teamId].spawn.x;
+                p.y = TEAMS[msg.teamId].spawn.y;
+                broadcastRoom();
+              }
+            } else if (msg.type === "SHOOT") {
+              const shooter = state.roomData.players[msg.shooterId];
+              if (shooter) shoot(shooter, msg.weaponKey);
+            }
+          });
+        });
+
+        const me = {
+          id: state.myId, name, team: 0, isBot: false,
+          x: TEAMS[0].spawn.x, y: TEAMS[0].spawn.y, angle: 0,
+          hp: 100, kills: 0, deaths: 0, alive: true, weapon: "pistol"
+        };
+        state.roomData = {
+          teamCount: 2, maxPerTeam: 4, winScore: 20, started: false,
+          scores: [0, 0, 0, 0], players: { [me.id]: me }
+        };
+        $("displayRoomCode").textContent = state.roomCode;
+        showScreen("lobbyScreen");
+        renderLobby();
+      } catch {}
     };
 
     $("btnJoinRoom").onclick = async () => {
@@ -589,41 +488,41 @@
       const code = $("joinCode").value.trim().toUpperCase();
       if (!name) return alert("Vui lòng nhập tên người chơi!");
       if (!code) return alert("Vui lòng nhập mã phòng!");
-      if (!db) {
-        alert("Bạn chưa dán firebaseConfig nên chưa thể vào phòng của máy khác. Hãy bấm 'Tạo phòng mới' để chơi với Bot AI!");
-        return;
-      }
-      const snap = await get(ref(db, `rooms/${code}`));
-      if (!snap.exists()) return alert("Không tìm thấy phòng: " + code);
       state.myName = name;
       state.roomCode = code;
       state.isHost = false;
-      const r = snap.val();
-      const players = r.players || {};
-      let chosenTeam = 0;
-      let minCount = 999;
-      for (let t = 0; t < (r.teamCount || 2); t++) {
-        const cnt = Object.values(players).filter(p => p.team === t).length;
-        if (cnt < minCount) { minCount = cnt; chosenTeam = t; }
-      }
-      const me = {
-        id: state.myId, name, team: chosenTeam, isBot: false,
-        x: TEAMS[chosenTeam].spawn.x, y: TEAMS[chosenTeam].spawn.y, angle: 0,
-        hp: 100, kills: 0, deaths: 0, alive: true, weapon: "pistol"
-      };
-      await set(ref(db, `rooms/${code}/players/${me.id}`), me);
-      onDisconnect(ref(db, `rooms/${code}/players/${me.id}`)).remove();
-      subscribeRoom(code);
-      $("displayRoomCode").textContent = code;
-      showScreen("lobbyScreen");
+
+      try {
+        const peer = await initPeer();
+        const conn = peer.connect("bshni_" + code);
+        state.hostConn = conn;
+        conn.on("open", () => {
+          const me = {
+            id: state.myId, name, team: 0, isBot: false,
+            x: TEAMS[0].spawn.x, y: TEAMS[0].spawn.y, angle: 0,
+            hp: 100, kills: 0, deaths: 0, alive: true, weapon: "pistol"
+          };
+          conn.send({ type: "JOIN", player: me });
+          $("displayRoomCode").textContent = code;
+          showScreen("lobbyScreen");
+        });
+        conn.on("data", (msg) => {
+          if (msg.type === "ROOM_SYNC") {
+            state.roomData = msg.roomData;
+            renderLobby();
+            if (state.roomData.started && !state.inGame) {
+              startMatchLocal();
+            }
+          } else if (msg.type === "KILL_FEED") {
+            addKillFeed(msg.text);
+          }
+        });
+      } catch {}
     };
 
-    $("btnLeaveRoom").onclick = async () => {
-      if (db && state.roomCode) {
-        await remove(ref(db, `rooms/${state.roomCode}/players/${state.myId}`));
-      }
+    $("btnLeaveRoom").onclick = () => {
+      if (state.peer) state.peer.destroy();
       state.inGame = false;
-      state.roomCode = "";
       showScreen("loginScreen");
     };
 
@@ -632,66 +531,58 @@
       navigator.clipboard.writeText(link).then(() => alert("Đã copy link mời: " + link));
     };
 
-    $("teamCountSelect").onchange = (e) => {
-      state.roomData.teamCount = Number(e.target.value);
-      syncRoomMeta();
-    };
-    $("maxPerTeamSelect").onchange = (e) => {
-      state.roomData.maxPerTeam = Number(e.target.value);
-      syncRoomMeta();
-    };
-    $("winScoreSelect").onchange = (e) => {
-      state.roomData.winScore = Number(e.target.value);
-      syncRoomMeta();
-    };
+    $("teamCountSelect").onchange = (e) => { state.roomData.teamCount = Number(e.target.value); broadcastRoom(); };
+    $("maxPerTeamSelect").onchange = (e) => { state.roomData.maxPerTeam = Number(e.target.value); broadcastRoom(); };
+    $("winScoreSelect").onchange = (e) => { state.roomData.winScore = Number(e.target.value); broadcastRoom(); };
 
-    $("btnAddBot").onclick = async () => {
+    $("btnAddBot").onclick = () => {
+      if (!state.isHost) return alert("Chỉ chủ phòng mới thêm được Bot!");
       const players = Object.values(state.roomData.players);
       for (let t = 0; t < state.roomData.teamCount; t++) {
-        const cnt = players.filter(p => p.team === t).length;
-        if (cnt < state.roomData.maxPerTeam) {
+        if (players.filter(p => p.team === t).length < state.roomData.maxPerTeam) {
           const id = "bot_" + Math.random().toString(36).slice(2, 7);
-          const bot = {
+          state.roomData.players[id] = {
             id, name: "Bot_" + (t + 1) + "_" + Math.floor(Math.random() * 90 + 10),
             team: t, isBot: true,
             x: TEAMS[t].spawn.x + (Math.random() * 40 - 20),
             y: TEAMS[t].spawn.y + (Math.random() * 40 - 20),
             angle: 0, hp: 100, kills: 0, deaths: 0, alive: true, weapon: "pistol"
           };
-          state.roomData.players[id] = bot;
-          await syncPlayer(bot);
           break;
         }
       }
-      renderLobby();
+      broadcastRoom();
     };
 
-    $("btnClearBots").onclick = async () => {
+    $("btnClearBots").onclick = () => {
+      if (!state.isHost) return;
       for (const [id, p] of Object.entries(state.roomData.players)) {
-        if (p.isBot) {
-          delete state.roomData.players[id];
-          if (db) await remove(ref(db, `rooms/${state.roomCode}/players/${id}`));
-        }
+        if (p.isBot) delete state.roomData.players[id];
       }
-      renderLobby();
+      broadcastRoom();
     };
 
-    $("btnStartGame").onclick = async () => {
+    $("btnStartGame").onclick = () => {
+      if (!state.isHost) return alert("Đang chờ chủ phòng bấm Bắt đầu!");
       state.roomData.started = true;
-      await syncRoomMeta();
+      broadcastRoom();
       startMatchLocal();
     };
 
-    window.joinTeam = async (teamId) => {
-      const me = state.roomData.players[state.myId];
-      if (!me) return;
+    window.joinTeam = (teamId) => {
       const cnt = Object.values(state.roomData.players).filter(p => p.team === teamId).length;
       if (cnt >= state.roomData.maxPerTeam) return alert("Team này đã đầy!");
-      me.team = teamId;
-      me.x = TEAMS[teamId].spawn.x;
-      me.y = TEAMS[teamId].spawn.y;
-      await syncPlayer(me);
-      renderLobby();
+      if (state.isHost) {
+        const me = state.roomData.players[state.myId];
+        if (me) {
+          me.team = teamId;
+          me.x = TEAMS[teamId].spawn.x;
+          me.y = TEAMS[teamId].spawn.y;
+          broadcastRoom();
+        }
+      } else if (state.hostConn?.open) {
+        state.hostConn.send({ type: "CHANGE_TEAM", playerId: state.myId, teamId });
+      }
     };
 
     function renderLobby() {
@@ -717,10 +608,9 @@
         `;
         container.appendChild(box);
       }
-      $("lobbyStatus").textContent = `Tổng người chơi: ${players.length} • Sẵn sàng vào trận!`;
+      $("lobbyStatus").textContent = `Tổng người chơi: ${players.length}`;
     }
 
-    // ==================== GAME LOOP & LOGIC ====================
     function startMatchLocal() {
       state.inGame = true;
       showScreen(null);
@@ -744,10 +634,7 @@
       if (k === "b") $("shopModal").classList.toggle("active");
       if (k === "r" && !state.reloading) {
         state.reloading = true;
-        setTimeout(() => {
-          state.ammo = WEAPONS[state.weapon].mag;
-          state.reloading = false;
-        }, 900);
+        setTimeout(() => { state.ammo = WEAPONS[state.weapon].mag; state.reloading = false; }, 900);
       }
       if (k === "tab") {
         e.preventDefault();
@@ -777,45 +664,38 @@
     function shoot(shooter, wKey) {
       const w = WEAPONS[wKey];
       if (wKey === "knife") {
-        for (const target of Object.values(state.roomData.players)) {
-          if (target.team === shooter.team || !target.alive) continue;
-          const dist = Math.hypot(target.x - shooter.x, target.y - shooter.y);
-          if (dist <= w.range + 14) applyDamage(shooter, target, w.damage);
+        if (state.isHost) {
+          for (const target of Object.values(state.roomData.players)) {
+            if (target.team !== shooter.team && Math.hypot(target.x - shooter.x, target.y - shooter.y) <= w.range + 14) {
+              applyDamage(shooter, target, w.damage);
+            }
+          }
         }
-        playBeep(180, 0.06);
         return;
       }
       for (let i = 0; i < w.pellets; i++) {
         const ang = shooter.angle + (Math.random() - 0.5) * w.spread;
         state.bullets.push({
-          x: shooter.x + Math.cos(ang) * 20,
-          y: shooter.y + Math.sin(ang) * 20,
-          vx: Math.cos(ang) * w.speed,
-          vy: Math.sin(ang) * w.speed,
-          damage: w.damage,
-          ownerId: shooter.id,
-          team: shooter.team,
-          life: w.range / w.speed
+          x: shooter.x + Math.cos(ang) * 20, y: shooter.y + Math.sin(ang) * 20,
+          vx: Math.cos(ang) * w.speed, vy: Math.sin(ang) * w.speed,
+          damage: w.damage, ownerId: shooter.id, team: shooter.team, life: w.range / w.speed
         });
       }
-      playBeep(wKey === "shotgun" ? 130 : 320, 0.04);
     }
 
     function applyDamage(attacker, target, dmg) {
+      if (!state.isHost) return;
       target.hp -= dmg;
       if (target.hp <= 0) {
-        target.kills = target.kills || 0;
         target.deaths = (target.deaths || 0) + 1;
         attacker.kills = (attacker.kills || 0) + 1;
         state.roomData.scores[attacker.team] = (state.roomData.scores[attacker.team] || 0) + 1;
-        if (attacker.id === state.myId) state.money += 300;
-        addKillFeed(`${attacker.name} đã hạ gục ${target.name}`);
+        const msg = `${attacker.name} đã hạ gục ${target.name}`;
+        addKillFeed(msg);
+        state.conns.forEach(c => { if (c.open) c.send({ type: "KILL_FEED", text: msg }); });
         target.hp = 100;
         target.x = TEAMS[target.team].spawn.x + (Math.random() * 40 - 20);
         target.y = TEAMS[target.team].spawn.y + (Math.random() * 40 - 20);
-        syncPlayer(target);
-        syncPlayer(attacker);
-        syncRoomMeta();
       }
     }
 
@@ -827,11 +707,10 @@
         if (state.keys["s"]) dy += 1;
         if (state.keys["a"]) dx -= 1;
         if (state.keys["d"]) dx += 1;
-        const speed = 3.2;
         if (dx || dy) {
           const len = Math.hypot(dx, dy);
-          const nx = me.x + (dx / len) * speed;
-          const ny = me.y + (dy / len) * speed;
+          const nx = me.x + (dx / len) * 3.2;
+          const ny = me.y + (dy / len) * 3.2;
           if (!hitWall(nx, me.y)) me.x = nx;
           if (!hitWall(me.x, ny)) me.y = ny;
         }
@@ -844,22 +723,23 @@
             if (state.weapon !== "knife") state.ammo--;
             state.lastShot = now;
             shoot(me, state.weapon);
+            if (!state.isHost && state.hostConn?.open) {
+              state.hostConn.send({ type: "SHOOT", shooterId: me.id, weaponKey: state.weapon });
+            }
           }
         }
-        if (now - state.lastSync > 80) {
+        if (!state.isHost && state.hostConn?.open && now - state.lastSync > 60) {
           state.lastSync = now;
-          syncPlayer(me);
+          state.hostConn.send({ type: "PLAYER_UPDATE", player: me });
         }
       }
 
-      // Cập nhật Bot AI (chỉ Host hoặc chạy local)
-      if (state.isHost || !db) {
+      if (state.isHost) {
         for (const p of Object.values(state.roomData.players)) {
           if (!p.isBot) continue;
           const enemies = Object.values(state.roomData.players).filter(e => e.team !== p.team);
           if (!enemies.length) continue;
-          let target = enemies[0];
-          let minD = 9999;
+          let target = enemies[0], minD = 9999;
           for (const e of enemies) {
             const d = Math.hypot(e.x - p.x, e.y - p.y);
             if (d < minD) { minD = d; target = e; }
@@ -871,47 +751,38 @@
             if (!hitWall(nx, p.y)) p.x = nx;
             if (!hitWall(p.x, ny)) p.y = ny;
           }
-          if (minD < 380 && Math.random() < 0.025) {
-            shoot(p, "pistol");
-          }
+          if (minD < 380 && Math.random() < 0.025) shoot(p, "pistol");
+        }
+        if (now - state.lastSync > 60) {
+          state.lastSync = now;
+          state.conns.forEach(c => { if (c.open) c.send({ type: "ROOM_SYNC", roomData: state.roomData }); });
         }
       }
 
-      // Cập nhật đạn
       for (let i = state.bullets.length - 1; i >= 0; i--) {
         const b = state.bullets[i];
-        b.x += b.vx;
-        b.y += b.vy;
-        b.life -= 1;
-        if (b.life <= 0 || hitWall(b.x, b.y, 3)) {
-          state.bullets.splice(i, 1);
-          continue;
-        }
-        for (const p of Object.values(state.roomData.players)) {
-          if (p.team === b.team) continue;
-          if (Math.hypot(p.x - b.x, p.y - b.y) < 16) {
-            const atk = state.roomData.players[b.ownerId];
-            if (atk) applyDamage(atk, p, b.damage);
-            state.bullets.splice(i, 1);
-            break;
+        b.x += b.vx; b.y += b.vy; b.life -= 1;
+        if (b.life <= 0 || hitWall(b.x, b.y, 3)) { state.bullets.splice(i, 1); continue; }
+        if (state.isHost) {
+          for (const p of Object.values(state.roomData.players)) {
+            if (p.team !== b.team && Math.hypot(p.x - b.x, p.y - b.y) < 16) {
+              const atk = state.roomData.players[b.ownerId];
+              if (atk) applyDamage(atk, p, b.damage);
+              state.bullets.splice(i, 1);
+              break;
+            }
           }
         }
       }
     }
 
     function drawGame() {
-      // Nền cỏ khối vuông kiểu Minecraft
       ctx.fillStyle = "#36462e";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.strokeStyle = "rgba(0,0,0,0.12)";
-      for (let x = 0; x < canvas.width; x += 40) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-      }
-      for (let y = 0; y < canvas.height; y += 40) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
-      }
+      for (let x = 0; x < canvas.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+      for (let y = 0; y < canvas.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
 
-      // Tường gạch khối vuông
       for (const w of MAP_WALLS) {
         ctx.fillStyle = "#4b5563";
         ctx.fillRect(w.x, w.y, w.w, w.h);
@@ -920,62 +791,47 @@
         ctx.strokeRect(w.x, w.y, w.w, w.h);
       }
 
-      // Đạn
       ctx.fillStyle = "#fde047";
-      for (const b of state.bullets) {
-        ctx.fillRect(b.x - 3, b.y - 3, 6, 6);
-      }
+      for (const b of state.bullets) ctx.fillRect(b.x - 3, b.y - 3, 6, 6);
 
-      // Nhân vật khối vuông kiểu Minecraft
       for (const p of Object.values(state.roomData.players)) {
-        const teamColor = TEAMS[p.team]?.color || "#fff";
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.angle);
-        // Thân vuông
-        ctx.fillStyle = teamColor;
+        ctx.fillStyle = TEAMS[p.team]?.color || "#fff";
         ctx.fillRect(-14, -14, 28, 28);
         ctx.strokeStyle = "#0f172a";
         ctx.lineWidth = 2;
         ctx.strokeRect(-14, -14, 28, 28);
-        // Đầu/Mặt vuông
         ctx.fillStyle = "#f5d0a9";
         ctx.fillRect(-8, -8, 16, 16);
-        // Súng
         ctx.fillStyle = "#111827";
         ctx.fillRect(10, -3, 16, 6);
         ctx.restore();
 
-        // Tên & HP trên đầu
         ctx.fillStyle = "#fff";
         ctx.font = "bold 11px sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(p.name, p.x, p.y - 22);
       }
 
-      // Cập nhật HUD
       const me = state.roomData.players[state.myId];
       if (me) {
         $("hpText").textContent = Math.max(0, me.hp);
         $("hpFill").style.width = `${Math.max(0, me.hp)}%`;
         $("moneyText").textContent = state.money;
         const w = WEAPONS[state.weapon];
-        $("weaponText").textContent = state.reloading
-          ? `${w.name} | Đang thay đạn...`
-          : `${w.name} | ${state.weapon === "knife" ? "∞" : state.ammo + " / " + w.mag}`;
+        $("weaponText").textContent = state.reloading ? `${w.name} | Đang thay đạn...` : `${w.name} | ${state.weapon === "knife" ? "∞" : state.ammo + " / " + w.mag}`;
       }
       const scoresTxt = [];
-      for (let t = 0; t < state.roomData.teamCount; t++) {
-        scoresTxt.push(`${TEAMS[t].name}: ${state.roomData.scores[t] || 0}`);
-      }
+      for (let t = 0; t < state.roomData.teamCount; t++) scoresTxt.push(`${TEAMS[t].name}: ${state.roomData.scores[t] || 0}`);
       $("scoreHud").textContent = scoresTxt.join("  |  ");
       $("timerHud").textContent = `Mục tiêu: ${state.roomData.winScore} Kills`;
     }
 
     function renderScoreboard() {
-      const tbody = $("scoreTableBody");
       const list = Object.values(state.roomData.players).sort((a, b) => (b.kills || 0) - (a.kills || 0));
-      tbody.innerHTML = list.map(p => `
+      $("scoreTableBody").innerHTML = list.map(p => `
         <tr>
           <td>${p.name}</td>
           <td style="color:${TEAMS[p.team]?.color}">${TEAMS[p.team]?.name}</td>
