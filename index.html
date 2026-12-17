@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BlockStrike HNI Voxel 2D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+        }
+        .pixel-font {
+            font-family: 'VT323', monospace;
+            letter-spacing: 0.05em;
+        }
+        .voxel-btn {
+            transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+        }
+        .voxel-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+        }
+        .voxel-panel {
+            background: rgba(15, 23, 42, 0.92);
+            border: 3px solid #334155;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255,255,255,0.08);
+        }
+        canvas {
+            display: block;
+            cursor: crosshair;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    </style>
+</head>
+<body class="w-screen h-screen overflow-hidden relative bg-slate-950">
+
+    <!-- CANVAS CHƠI GAME -->
+    <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+    <!-- THÔNG BÁO TOAST (Thay thế alert) -->
+    <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- MÀN HÌNH 1: ĐĂNG NHẬP / NHẬP TÊN NGƯỜI CHƠI -->
+    <div id="loginScreen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4">
+        <div class="voxel-panel rounded-xl max-w-md w-full p-6 sm:p-8 text-center">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-lg bg-emerald-600 border-4 border-emerald-400 mb-4 shadow-lg">
+                <!-- Icon nhân vật Voxel SVG -->
+                <svg class="w-10 h-10 text-white" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="4" y="4" width="16" height="16" fill="#22c55e" stroke="#064e3b" stroke-width="2"/>
+                    <rect x="7" y="8" width="3" height="3" fill="#0f172a"/>
+                    <rect x="14" y="8" width="3" height="3" fill="#0f172a"/>
+                    <rect x="9" y="13" width="6" height="4" fill="#0f172a"/>
+                </svg>
+            </div>
+            <h1 class="pixel-font text-4xl sm:text-5xl text-emerald-400 drop-shadow mb-1">BlockStrike HNI Voxel 2D</h1>
+            <p class="text-slate-400 text-sm mb-6">BlockStrike HNI Voxel 2D • Phong cách khối vuông Minecraft</p>
+
+            <div class="text-left mb-4">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Tên nhân vật (Nickname)</label>
+                <input id="nicknameInput" type="text" maxlength="16" placeholder="Ví dụ: Steve_VN, ProCS..."
+                    class="w-full px-4 py-3 rounded-lg bg-slate-800 border-2 border-slate-600 focus:border-emerald-400 focus:outline-none text-white font-semibold text-base" />
+            </div>
+
+            <button id="enterLobbyBtn" class="voxel-btn w-full py-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-lg uppercase tracking-wide">
+                Vào Sảnh Chờ
+            </button>
+
+            <div class="mt-5 pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
+                <span>Điều khiển: WASD + Chuột</span>
+                <span>Shop: B • Điểm: Tab</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 2: SẢNH CHỜ (LOBBY) - TẠO / VÀO PHÒNG -->
+    <div id="lobbyScreen" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="voxel-panel rounded-xl max-w-4xl w-full p-5 sm:p-6 my-auto">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-700">
+                <div>
+                    <h2 class="pixel-font text-3xl text-emerald-400">BLOCKSTRIKE HNI VOXEL 2D - SẢNH CHỜ</h2>
+                    <p class="text-xs text-slate-400">Xin chào, <span id="lobbyPlayerName" class="text-white font-bold"></span> • Chế độ hỗ trợ Chơi Mạng & Bot AI</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="changeNameBtn" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold">Đổi tên</button>
+                    <button id="soundToggleLobby" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold">Âm thanh: BẬT</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
+                <!-- Cột trái: Tạo phòng / Vào phòng bằng mã -->
+                <div class="space-y-4">
+                    <div class="bg-slate-900/90 border-2 border-slate-700 rounded-lg p-4">
+                        <h3 class="font-bold text-sm uppercase text-emerald-400 mb-3">Tạo phòng mới</h3>
+                        <div class="grid grid-cols-2 gap-3 mb-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Số đội (Team)</label>
+                                <select id="createTeamCount" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-600 text-sm">
+                                    <option value="2">2 Đội (Đỏ vs Xanh)</option>
+                                    <option value="3">3 Đội (+ Vàng)</option>
+                                    <option value="4">4 Đội (+ Vàng, Tím)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Giới hạn mỗi đội</label>
+                                <select id="createMaxPerTeam" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-600 text-sm">
+                                    <option value="2">2 người / đội (2v2)</option>
+                                    <option value="3">3 người / đội (3v3)</option>
+                                    <option value="4">4 người / đội (4v4)</option>
+                                    <option value="5" selected>5 người / đội (5v5)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button id="createRoomBtn" class="voxel-btn w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm uppercase">
+                            + Tạo Phòng & Làm Chủ Phòng
+                        </button>
+                    </div>
+
+                    <div class="bg-slate-900/90 border-2 border-slate-700 rounded-lg p-4">
+                        <h3 class="font-bold text-sm uppercase text-sky-400 mb-3">Tham gia bằng mã phòng</h3>
+                        <div class="flex gap-2">
+                            <input id="joinCodeInput" type="text" maxlength="6" placeholder="Nhập mã 4-6 ký tự..."
+                                class="flex-1 px-3 py-2 rounded bg-slate-800 border border-slate-600 focus:border-sky-400 focus:outline-none text-sm uppercase font-mono font-bold tracking-widest" />
+                            <button id="joinRoomBtn" class="voxel-btn px-5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm uppercase">
+                                Vào
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-2">Bạn có thể gửi mã phòng hoặc link mời cho bạn bè cùng mạng LAN/Wi-Fi.</p>
+                    </div>
+                </div>
+
+                <!-- Cột phải: Danh sách phòng công khai -->
+                <div class="bg-slate-900/90 border-2 border-slate-700 rounded-lg p-4 flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-bold text-sm uppercase text-amber-400">Phòng đang mở</h3>
+                        <button id="quickPlayBtn" class="text-xs px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/50 hover:bg-amber-500/30 font-semibold">
+                            Bắn thử với Bot ngay
+                        </button>
+                    </div>
+                    <div id="publicRoomsList" class="space-y-2 overflow-y-auto max-h-56 pr-1 flex-1">
+                        <div class="text-center text-slate-500 text-xs py-8">Chưa có phòng công khai nào. Hãy tạo phòng mới hoặc bấm "Bắn thử với Bot ngay"!</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 3: PHÒNG CHỜ (ROOM) - CHIA TEAM & CẤU HÌNH -->
+    <div id="roomScreen" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/90 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+        <div class="voxel-panel rounded-xl max-w-5xl w-full p-4 sm:p-6 my-auto">
+            <!-- Header phòng -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-700">
+                <div class="flex items-center gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="pixel-font text-3xl text-white">PHÒNG: <span id="roomCodeDisplay" class="text-amber-400">----</span></h2>
+                            <button id="copyRoomCodeBtn" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-xs font-semibold">Sao chép mã</button>
+                            <button id="copyRoomLinkBtn" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-500 text-xs font-semibold">Sao chép Link mời</button>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">Chủ phòng có thể tùy chỉnh số đội, giới hạn người và thêm Bot AI.</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="leaveRoomBtn" class="px-3 py-2 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/50 text-xs font-bold">Rời phòng</button>
+                    <button id="startMatchBtn" class="voxel-btn px-6 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm uppercase">
+                        Bắt Đầu Trận Đấu
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cài đặt phòng (Host) -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-4 bg-slate-900/70 p-3 rounded-lg border border-slate-800">
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">Số đội</label>
+                    <select id="roomTeamCountSelect" class="w-full px-2.5 py-1.5 rounded bg-slate-800 border border-slate-600 text-xs font-semibold">
+                        <option value="2">2 Đội</option>
+                        <option value="3">3 Đội</option>
+                        <option value="4">4 Đội</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">Tối đa mỗi đội</label>
+                    <select id="roomMaxPerTeamSelect" class="w-full px-2.5 py-1.5 rounded bg-slate-800 border border-slate-600 text-xs font-semibold">
+                        <option value="2">2v2</option>
+                        <option value="3">3v3</option>
+                        <option value="4">4v4</option>
+                        <option value="5">5v5</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">Điểm thắng (Kills)</label>
+                    <select id="roomTargetScoreSelect" class="w-full px-2.5 py-1.5 rounded bg-slate-800 border border-slate-600 text-xs font-semibold">
+                        <option value="15">15 Kills</option>
+                        <option value="25" selected>25 Kills</option>
+                        <option value="40">40 Kills</option>
+                        <option value="60">60 Kills</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">Thời gian trận</label>
+                    <select id="roomDurationSelect" class="w-full px-2.5 py-1.5 rounded bg-slate-800 border border-slate-600 text-xs font-semibold">
+                        <option value="180">3 Phút</option>
+                        <option value="300" selected>5 Phút</option>
+                        <option value="600">10 Phút</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Danh sách các Team -->
+            <div id="teamsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <!-- Render bằng JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- HUD TRONG TRẬN ĐẤU -->
+    <div id="gameHud" class="fixed inset-0 z-20 hidden pointer-events-none">
+        <!-- Thanh điểm số & thời gian trên cùng -->
+        <div class="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 sm:gap-3 bg-slate-950/85 border-2 border-slate-700 rounded-lg px-3 py-1.5 backdrop-blur-sm pointer-events-auto">
+            <div id="hudTeamScores" class="flex items-center gap-3 text-xs sm:text-sm font-extrabold"></div>
+            <div class="h-5 w-px bg-slate-700"></div>
+            <div id="hudTimer" class="pixel-font text-xl sm:text-2xl text-amber-400 leading-none">05:00</div>
+            <div class="h-5 w-px bg-slate-700 hidden sm:block"></div>
+            <button id="soundToggleGame" class="text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 hidden sm:block">🔊</button>
+            <button id="backToRoomBtn" class="text-xs px-2 py-0.5 rounded bg-rose-900/60 hover:bg-rose-800 border border-rose-700 text-rose-200">Phòng</button>
+        </div>
+
+        <!-- Kill Feed (Góc trên bên phải) -->
+        <div id="killFeed" class="absolute top-14 right-3 flex flex-col gap-1.5 items-end max-w-[260px]"></div>
+
+        <!-- Thông báo hồi sinh / Chết -->
+        <div id="respawnOverlay" class="hidden absolute inset-0 bg-red-950/35 flex items-center justify-center">
+            <div class="bg-slate-950/90 border-2 border-rose-500 rounded-xl px-6 py-4 text-center">
+                <p class="pixel-font text-3xl text-rose-400">BẠN ĐÃ BỊ HẠ!</p>
+                <p class="text-sm text-slate-300 mt-1">Hồi sinh sau <span id="respawnTimer" class="font-bold text-white">3</span> giây...</p>
+            </div>
+        </div>
+
+        <!-- Thanh Máu, Tiền, Vũ khí & Đạn (Góc dưới) -->
+        <div class="absolute bottom-3 left-3 flex items-end gap-2">
+            <div class="bg-slate-950/85 border-2 border-slate-700 rounded-lg px-3.5 py-2 flex items-center gap-4">
+                <div>
+                    <div class="text-[10px] uppercase text-slate-400 font-bold">MÁU (HP)</div>
+                    <div class="flex items-center gap-2">
+                        <span id="hudHp" class="pixel-font text-3xl text-emerald-400 leading-none">100</span>
+                        <div class="w-24 h-3 bg-slate-800 rounded overflow-hidden border border-slate-600">
+                            <div id="hudHpBar" class="h-full bg-emerald-500 transition-all duration-150" style="width:100%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="h-8 w-px bg-slate-700"></div>
+                <div>
+                    <div class="text-[10px] uppercase text-slate-400 font-bold">TIỀN ($)</div>
+                    <div id="hudMoney" class="pixel-font text-3xl text-amber-400 leading-none">$800</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Danh sách vũ khí & đạn (Góc dưới phải) -->
+        <div class="absolute bottom-3 right-3 flex flex-col items-end gap-2 pointer-events-auto">
+            <div class="flex items-center gap-1.5" id="weaponBar">
+                <button data-weapon="knife" class="px-2.5 py-1 rounded bg-slate-900/85 border border-slate-600 text-xs font-bold">[1] Dao</button>
+                <button data-weapon="pistol" class="px-2.5 py-1 rounded bg-slate-900/85 border border-slate-600 text-xs font-bold">[2] Lục</button>
+                <button data-weapon="rifle" class="px-2.5 py-1 rounded bg-slate-900/85 border border-slate-600 text-xs font-bold">[3] AK-47</button>
+                <button data-weapon="shotgun" class="px-2.5 py-1 rounded bg-slate-900/85 border border-slate-600 text-xs font-bold">[4] Shotgun</button>
+                <button id="openShopBtn" class="px-3 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">[B] SHOP</button>
+            </div>
+            <div class="bg-slate-950/85 border-2 border-slate-700 rounded-lg px-3.5 py-1.5 flex items-center gap-3">
+                <span id="hudWeaponName" class="text-xs font-bold text-slate-300 uppercase">SÚNG LỤC</span>
+                <span id="hudAmmo" class="pixel-font text-3xl text-white leading-none">12 / 60</span>
+            </div>
+        </div>
+
+        <!-- Điều khiển cảm ứng cho điện thoại (Chỉ hiện trên màn hình nhỏ) -->
+        <div id="mobileControls" class="md:hidden fixed bottom-20 left-4 pointer-events-auto opacity-70">
+            <div class="grid grid-cols-3 gap-1 w-28">
+                <div></div>
+                <button data-key="w" class="touch-btn w-9 h-9 rounded bg-slate-800 border border-slate-500 text-xs font-bold">W</button>
+                <div></div>
+                <button data-key="a" class="touch-btn w-9 h-9 rounded bg-slate-800 border border-slate-500 text-xs font-bold">A</button>
+                <button data-key="s" class="touch-btn w-9 h-9 rounded bg-slate-800 border border-slate-500 text-xs font-bold">S</button>
+                <button data-key="d" class="touch-btn w-9 h-9 rounded bg-slate-800 border border-slate-500 text-xs font-bold">D</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CỬA HÀNG VŨ KHÍ (Phím B) -->
+    <div id="shopModal" class="fixed inset-0 z-30 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+        <div class="voxel-panel rounded-xl max-w-lg w-full p-5">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+                <div>
+                    <h3 class="pixel-font text-3xl text-amber-400">CỬA HÀNG VŨ KHÍ (SHOP)</h3>
+                    <p class="text-xs text-slate-400">Tiền hiện tại: <span id="shopMoney" class="text-amber-300 font-bold">$800</span></p>
+                </div>
+                <button id="closeShopBtn" class="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold">Đóng [B/ESC]</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                <button onclick="buyItem('rifle')" class="text-left p-3 rounded-lg bg-slate-900 hover:bg-slate-800 border-2 border-slate-700 hover:border-amber-400 transition">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-white">AK-47 Rifle</span>
+                        <span class="text-amber-400 font-bold text-sm">$1200</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Bắn nhanh, sát thương cao, băng 30 viên.</p>
+                </button>
+                <button onclick="buyItem('shotgun')" class="text-left p-3 rounded-lg bg-slate-900 hover:bg-slate-800 border-2 border-slate-700 hover:border-amber-400 transition">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-white">Shotgun (Súng hoa cải)</span>
+                        <span class="text-amber-400 font-bold text-sm">$900</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Bắn 6 viên tỏa ra, cực mạnh tầm gần.</p>
+                </button>
+                <button onclick="buyItem('ammo')" class="text-left p-3 rounded-lg bg-slate-900 hover:bg-slate-800 border-2 border-slate-700 hover:border-emerald-400 transition">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-white">Đầy đạn (All Ammo)</span>
+                        <span class="text-emerald-400 font-bold text-sm">$200</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Nạp đầy đạn dự trữ cho tất cả súng.</p>
+                </button>
+                <button onclick="buyItem('medkit')" class="text-left p-3 rounded-lg bg-slate-900 hover:bg-slate-800 border-2 border-slate-700 hover:border-emerald-400 transition">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-white">Hộp cứu thương (+HP)</span>
+                        <span class="text-emerald-400 font-bold text-sm">$300</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Hồi phục ngay lập tức 100 Máu.</p>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BẢNG ĐIỂM (Nhấn giữ Tab) -->
+    <div id="scoreboardOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-slate-950/65 pointer-events-none p-4">
+        <div class="voxel-panel rounded-xl max-w-3xl w-full p-5">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-2 mb-3">
+                <h3 class="pixel-font text-3xl text-emerald-400">BLOCKSTRIKE HNI VOXEL 2D - BẢNG ĐIỂM</h3>
+                <span class="text-xs text-slate-400">Phòng: <span id="sbRoomCode" class="text-white font-bold"></span></span>
+            </div>
+            <div id="scoreboardContent" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH KẾT THÚC TRẬN -->
+    <div id="matchEndOverlay" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+        <div class="voxel-panel rounded-xl max-w-md w-full p-6 text-center">
+            <h2 class="pixel-font text-5xl text-amber-400 mb-2">KẾT THÚC TRẬN!</h2>
+            <p id="winnerText" class="text-lg font-bold text-white mb-5"></p>
+            <div class="flex gap-3 justify-center">
+                <button id="playAgainBtn" class="voxel-btn px-5 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">Về Phòng Chờ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT LOGIC GAME & ĐỒNG BỘ PHÒNG (FIREBASE FIRESTORE TÙY CHỌN + CHẠY MƯỢT OFFLINE/BOT) -->
+    <script type="module">
+        // ================== 1. HỆ THỐNG ÂM THANH (Web Audio API) ==================
+        const SoundFX = {
+            ctx: null,
+            enabled: true,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            },
+            toggle() {
+                this.enabled = !this.enabled;
+                return this.enabled;
+            },
+            playTone(freq, type, duration, vol = 0.12, slideTo = null) {
+                if (!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            },
+            playNoise(duration, vol = 0.15, filterFreq = 1200) {
+                if (!this.enabled || !this.ctx) return;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = filterFreq;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+            },
+            shoot(weapon) {
+                this.init();
+                if (weapon === 'knife') {
+                    this.playNoise(0.08, 0.08, 2800);
+                } else if (weapon === 'pistol') {
+                    this.playNoise(0.11, 0.14, 1800);
+                    this.playTone(320, 'square', 0.08, 0.08, 90);
+                } else if (weapon === 'rifle') {
+                    this.playNoise(0.12, 0.18, 1500);
+                    this.playTone(210, 'sawtooth', 0.09, 0.09, 65);
+                } else if (weapon === 'shotgun') {
+                    this.playNoise(0.24, 0.25, 900);
+                    this.playTone(140, 'sawtooth', 0.18, 0.12, 40);
+                }
+            },
+            reload() {
+                this.init();
+                this.playTone(500, 'triangle', 0.08, 0.08, 800);
+                setTimeout(() => this.playTone(800, 'square', 0.07, 0.07, 450), 120);
+            },
+            hit() {
+                this.init();
+                this.playTone(180, 'triangle', 0.06, 0.1, 80);
+            },
+            kill() {
+                this.init();
+                this.playTone(520, 'square', 0.09, 0.08, 780);
+                setTimeout(() => this.playTone(780, 'square', 0.14, 0.09, 1040), 70);
+            },
+            buy() {
+                this.init();
+                this.playTone(660, 'sine', 0.08, 0.1, 880);
+                setTimeout(() => this.playTone(880, 'sine', 0.12, 0.1, 1320), 70);
+            }
+        };
+
+        // ================== 2. CẤU HÌNH GAME & ĐỘI ==================
+        const TEAMS = [
+            { id: 0, name: 'ĐỎ (CT)', short: 'ĐỎ', color: '#ef4444', dark: '#991b1b', light: '#fca5a5' },
+            { id: 1, name: 'XANH (T)', short: 'XANH', color: '#3b82f6', dark: '#1e3a8a', light: '#93c5fd' },
+            { id: 2, name: 'VÀNG (ALPHA)', short: 'VÀNG', color: '#eab308', dark: '#854d0e', light: '#fde047' },
+            { id: 3, name: 'TÍM (BRAVO)', short: 'TÍM', color: '#a855f7', dark: '#581c87', light: '#d8b4fe' }
+        ];
+
+        const WEAPONS = {
+            knife: { name: 'DAO CẬN CHIẾN', damage: 45, fireRate: 380, magSize: 0, reloadTime: 0, speed: 0, spread: 0, pellets: 1, range: 52, color: '#cbd5e1', cost: 0 },
+            pistol: { name: 'SÚNG LỤC', damage: 22, fireRate: 280, magSize: 12, reloadTime: 1000, speed: 15, spread: 0.05, pellets: 1, range: 560, color: '#f8fafc', cost: 0 },
+            rifle: { name: 'AK-47 RIFLE', damage: 26, fireRate: 115, magSize: 30, reloadTime: 1450, speed: 18, spread: 0.07, pellets: 1, range: 680, color: '#fde047', cost: 1200 },
+            shotgun: { name: 'SHOTGUN', damage: 15, fireRate: 700, magSize: 6, reloadTime: 1650, speed: 14, spread: 0.28, pellets: 6, range: 340, color: '#fb923c', cost: 900 }
+        };
+
+        const TILE = 48;
+        const MAP_COLS = 34;
+        const MAP_ROWS = 22;
+        const MAP_W = MAP_COLS * TILE;
+        const MAP_H = MAP_ROWS * TILE;
+
+        // 0: cỏ/đất, 1: tường gạch, 2: thùng gỗ, 3: thùng sắt
+        const MAP_DATA = [
+            "1111111111111111111111111111111111",
+            "1000000000000000110000000000000001",
+            "1000022000000000000000000022000001",
+            "1000022000030000000000300022000001",
+            "1000000000000000000000000000000001",
+            "1000000011100002222000011100000001",
+            "1000000010000000000000000100000001",
+            "1002000010000000330000000100002001",
+            "1002000000000200330020000000002001",
+            "1000000000000200000020000000000001",
+            "1100003000000000220000000003000011",
+            "1100003000000000220000000003000011",
+            "1000000000000200000020000000000001",
+            "1002000000000200330020000000002001",
+            "1002000010000000330000000100002001",
+            "1000000010000000000000000100000001",
+            "1000000011100002222000011100000001",
+            "1000000000000000000000000000000001",
+            "1000022000030000000000300022000001",
+            "1000022000000000000000000022000001",
+            "1000000000000000110000000000000001",
+            "1111111111111111111111111111111111"
+        ];
+
+        const TEAM_SPAWNS = [
+            { x: 2.5 * TILE, y: 2.5 * TILE },           // Đỏ (góc trên trái)
+            { x: (MAP_COLS - 2.5) * TILE, y: (MAP_ROWS - 2.5) * TILE }, // Xanh (góc dưới phải)
+            { x: (MAP_COLS - 2.5) * TILE, y: 2.5 * TILE }, // Vàng (góc trên phải)
+            { x: 2.5 * TILE, y: (MAP_ROWS - 2.5) * TILE }  // Tím (góc dưới trái)
+        ];
+
+        // ================== 3. TRẠNG THÁI ỨNG DỤNG ==================
+        let myId = 'p_' + Math.random().toString(36).slice(2, 9);
+        let myName = '';
+        let currentRoom = null; // { code, hostId, teamCount, maxPerTeam, targetScore, duration, players: [], status }
+        let publicRooms = [];
+        let gameState = 'login'; // login, lobby, room, playing, ended
+
+        // Thực thể trong trận đấu
+        let entities = []; // người chơi + bot
+        let bullets = [];
+        let particles = [];
+        let teamScores = [0, 0, 0, 0];
+        let matchTimeLeft = 300;
+        let lastFrameTime = 0;
+        let timerAccumulator = 0;
+
+        // Input
+        const keys = {};
+        const mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false };
+        let camera = { x: 0, y: 0 };
+
+        // ================== 4. HÀM TIỆN ÍCH UI ==================
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-800 border-sky-400 text-sky-200',
+                success: 'bg-emerald-950 border-emerald-400 text-emerald-200',
+                error: 'bg-rose-950 border-rose-400 text-rose-200',
+                warn: 'bg-amber-950 border-amber-400 text-amber-200'
+            };
+            el.className = `px-4 py-2 rounded-lg border-2 text-xs sm:text-sm font-bold shadow-lg ${colors[type] || colors.info}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => { el.remove(); }, 2800);
+        }
+
+        function setScreen(name) {
+            gameState = name;
+            document.getElementById('loginScreen').classList.toggle('hidden', name !== 'login');
+            document.getElementById('loginScreen').classList.toggle('flex', name === 'login');
+            document.getElementById('lobbyScreen').classList.toggle('hidden', name !== 'lobby');
+            document.getElementById('lobbyScreen').classList.toggle('flex', name === 'lobby');
+            document.getElementById('roomScreen').classList.toggle('hidden', name !== 'room');
+            document.getElementById('roomScreen').classList.toggle('flex', name === 'room');
+            document.getElementById('gameHud').classList.toggle('hidden', name !== 'playing');
+            document.getElementById('matchEndOverlay').classList.toggle('hidden', name !== 'ended');
+            document.getElementById('matchEndOverlay').classList.toggle('flex', name === 'ended');
+            if (name !== 'playing') {
+                document.getElementById('shopModal').classList.add('hidden');
+                document.getElementById('shopModal').classList.remove('flex');
+                document.getElementById('scoreboardOverlay').classList.add('hidden');
+                document.getElementById('scoreboardOverlay').classList.remove('flex');
+            }
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+            return code;
+        }
+
+        function copyTextFallback(text, successMsg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, 'success');
+            } catch (e) {
+                showToast('Không thể sao chép tự động.', 'error');
+            }
+            ta.remove();
+        }
+
+        // ================== 5. ĐĂNG NHẬP & SẢNH CHỜ ==================
+        document.getElementById('enterLobbyBtn').addEventListener('click', () => {
+            const val = document.getElementById('nicknameInput').value.trim();
+            if (!val) {
+                showToast('Vui lòng nhập Tên nhân vật để tiếp tục!', 'warn');
+                return;
+            }
+            SoundFX.init();
+            myName = val;
+            document.getElementById('lobbyPlayerName').textContent = myName;
+            setScreen('lobby');
+
+            // Kiểm tra link mời ?room=XXXX
+            const params = new URLSearchParams(window.location.search);
+            const roomParam = params.get('room');
+            if (roomParam) {
+                document.getElementById('joinCodeInput').value = roomParam.toUpperCase();
+                showToast(`Đã nhận mã phòng mời: ${roomParam.toUpperCase()}`, 'info');
+            }
+        });
+
+        document.getElementById('nicknameInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') document.getElementById('enterLobbyBtn').click();
+        });
+
+        document.getElementById('changeNameBtn').addEventListener('click', () => setScreen('login'));
+
+        function toggleSoundUI() {
+            const on = SoundFX.toggle();
+            document.getElementById('soundToggleLobby').textContent = `Âm thanh: ${on ? 'BẬT' : 'TẮT'}`;
+            document.getElementById('soundToggleGame').textContent = on ? '🔊' : '🔇';
+            showToast(on ? 'Đã bật âm thanh' : 'Đã tắt âm thanh', 'info');
+        }
+        document.getElementById('soundToggleLobby').addEventListener('click', toggleSoundUI);
+        document.getElementById('soundToggleGame').addEventListener('click', toggleSoundUI);
+
+        // Tạo phòng mới
+        function createRoom(teamCount, maxPerTeam, autoBots = false) {
+            const code = generateRoomCode();
+            currentRoom = {
+                code,
+                hostId: myId,
+                teamCount: parseInt(teamCount),
+                maxPerTeam: parseInt(maxPerTeam),
+                targetScore: 25,
+                duration: 300,
+                status: 'waiting',
+                players: [
+                    { id: myId, name: myName, team: 0, isBot: false, isHost: true }
+                ]
+            };
+
+            if (autoBots) {
+                // Thêm sẵn 3 bot mỗi đội để chơi ngay
+                addBotToTeam(0, 'Steve_Bot');
+                addBotToTeam(1, 'Zombie_Pro');
+                addBotToTeam(1, 'Creeper_X');
+            }
+
+            // Thêm vào danh sách phòng công khai cục bộ
+            publicRooms.unshift(currentRoom);
+            renderPublicRooms();
+            renderRoomUI();
+            setScreen('room');
+            showToast(`Đã tạo phòng ${code}!`, 'success');
+        }
+
+        document.getElementById('createRoomBtn').addEventListener('click', () => {
+            const tc = document.getElementById('createTeamCount').value;
+            const mpt = document.getElementById('createMaxPerTeam').value;
+            createRoom(tc, mpt, false);
+        });
+
+        document.getElementById('quickPlayBtn').addEventListener('click', () => {
+            createRoom(2, 5, true);
+            startMatch();
+        });
+
+        document.getElementById('joinRoomBtn').addEventListener('click', () => {
+            const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+            if (!code) {
+                showToast('Hãy nhập mã phòng!', 'warn');
+                return;
+            }
+            const found = publicRooms.find(r => r.code === code);
+            if (!found) {
+                // Trong chế độ tĩnh cục bộ, tự tạo phòng mẫu cùng mã để người chơi vào trải nghiệm ngay
+                currentRoom = {
+                    code,
+                    hostId: myId,
+                    teamCount: 2,
+                    maxPerTeam: 5,
+                    targetScore: 25,
+                    duration: 300,
+                    status: 'waiting',
+                    players: [{ id: myId, name: myName, team: 0, isBot: false, isHost: true }]
+                };
+                addBotToTeam(1, 'Bot_Enemy_1');
+                publicRooms.unshift(currentRoom);
+                renderPublicRooms();
+                renderRoomUI();
+                setScreen('room');
+                showToast(`Đã tham gia phòng ${code}!`, 'info');
+                return;
+            }
+            if (!found.players.some(p => p.id === myId)) {
+                found.players.push({ id: myId, name: myName, team: 0, isBot: false, isHost: false });
+            }
+            currentRoom = found;
+            renderRoomUI();
+            setScreen('room');
+            showToast(`Đã vào phòng ${code}!`, 'success');
+        });
+
+        function renderPublicRooms() {
+            const box = document.getElementById('publicRoomsList');
+            if (publicRooms.length === 0) {
+                box.innerHTML = `<div class="text-center text-slate-500 text-xs py-8">Chưa có phòng công khai nào. Hãy tạo phòng mới hoặc bấm "Bắn thử với Bot ngay"!</div>`;
+                return;
+            }
+            box.innerHTML = publicRooms.map(r => `
+                <div class="flex items-center justify-between p-2.5 rounded bg-slate-800 border border-slate-700">
+                    <div>
+                        <div class="font-bold text-sm text-white">Phòng <span class="text-amber-400 font-mono">${r.code}</span></div>
+                        <div class="text-[11px] text-slate-400">${r.teamCount} Đội • ${r.maxPerTeam} người/đội • ${r.players.length} thành viên</div>
+                    </div>
+                    <button onclick="window.joinRoomByCode('${r.code}')" class="px-3 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs">Vào</button>
+                </div>
+            `).join('');
+        }
+        window.joinRoomByCode = (code) => {
+            document.getElementById('joinCodeInput').value = code;
+            document.getElementById('joinRoomBtn').click();
+        };
+
+        // ================== 6. QUẢN LÝ PHÒNG CHỜ & CHIA TEAM ==================
+        const BOT_NAMES = ['Steve_Bot', 'Alex_VN', 'Creeper_X', 'Herobrine', 'Enderman', 'Piglin_Pro', 'Skeleton_99', 'Zombie_King', 'Wither_AI', 'Golem_Tank'];
+
+        function addBotToTeam(teamId, customName = null) {
+            if (!currentRoom) return;
+            const teamPlayers = currentRoom.players.filter(p => p.team === teamId);
+            if (teamPlayers.length >= currentRoom.maxPerTeam) {
+                showToast('Đội này đã đủ số lượng người tối đa!', 'warn');
+                return;
+            }
+            const name = customName || BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)] + '_' + Math.floor(Math.random() * 90 + 10);
+            currentRoom.players.push({
+                id: 'bot_' + Math.random().toString(36).slice(2, 8),
+                name,
+                team: teamId,
+                isBot: true,
+                isHost: false
+            });
+            renderRoomUI();
+        }
+        window.addBotToTeam = addBotToTeam;
+
+        window.removePlayerFromRoom = (playerId) => {
+            if (!currentRoom) return;
+            currentRoom.players = currentRoom.players.filter(p => p.id !== playerId);
+            renderRoomUI();
+        };
+
+        window.switchMyTeam = (teamId) => {
+            if (!currentRoom) return;
+            const teamPlayers = currentRoom.players.filter(p => p.team === teamId);
+            if (teamPlayers.length >= currentRoom.maxPerTeam) {
+                showToast('Đội này đã đầy!', 'warn');
+                return;
+            }
+            const me = currentRoom.players.find(p => p.id === myId);
+            if (me) me.team = teamId;
+            renderRoomUI();
+        };
+
+        function renderRoomUI() {
+            if (!currentRoom) return;
+            document.getElementById('roomCodeDisplay').textContent = currentRoom.code;
+            document.getElementById('roomTeamCountSelect').value = currentRoom.teamCount;
+            document.getElementById('roomMaxPerTeamSelect').value = currentRoom.maxPerTeam;
+            document.getElementById('roomTargetScoreSelect').value = currentRoom.targetScore;
+            document.getElementById('roomDurationSelect').value = currentRoom.duration;
+
+            const grid = document.getElementById('teamsGrid');
+            const activeTeams = TEAMS.slice(0, currentRoom.teamCount);
+            grid.innerHTML = activeTeams.map(t => {
+                const members = currentRoom.players.filter(p => p.team === t.id);
+                return `
+                <div class="rounded-lg bg-slate-900 border-2 p-3 flex flex-col" style="border-color: ${t.color}">
+                    <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+                        <span class="font-extrabold text-sm" style="color: ${t.color}">${t.name}</span>
+                        <span class="text-xs font-bold text-slate-400">${members.length}/${currentRoom.maxPerTeam}</span>
+                    </div>
+                    <div class="space-y-1.5 flex-1 min-h-[120px]">
+                        ${members.map(m => `
+                            <div class="flex items-center justify-between px-2 py-1.5 rounded bg-slate-800 text-xs">
+                                <span class="font-semibold truncate ${m.id === myId ? 'text-emerald-300' : 'text-white'}">
+                                    ${m.isBot ? '🤖 ' : '👤 '}${m.name} ${m.id === myId ? '(Bạn)' : ''}
+                                </span>
+                                ${m.isBot ? `<button onclick="window.removePlayerFromRoom('${m.id}')" class="text-rose-400 hover:text-rose-300 font-bold ml-1">✕</button>` : ''}
+                            </div>
+                        `).join('')}
+                        ${members.length === 0 ? `<div class="text-[11px] text-slate-500 text-center py-4">Chưa có thành viên</div>` : ''}
+                    </div>
+                    <div class="flex gap-1.5 mt-3 pt-2 border-t border-slate-800">
+                        <button onclick="window.switchMyTeam(${t.id})" class="flex-1 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-bold border border-slate-600">Vào đội này</button>
+                        <button onclick="window.addBotToTeam(${t.id})" class="px-2.5 py-1.5 rounded bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 text-[11px] font-bold border border-emerald-500/40">+ Bot</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        document.getElementById('roomTeamCountSelect').addEventListener('change', (e) => {
+            if (!currentRoom) return;
+            currentRoom.teamCount = parseInt(e.target.value);
+            currentRoom.players.forEach(p => { if (p.team >= currentRoom.teamCount) p.team = 0; });
+            renderRoomUI();
+        });
+        document.getElementById('roomMaxPerTeamSelect').addEventListener('change', (e) => {
+            if (!currentRoom) return;
+            currentRoom.maxPerTeam = parseInt(e.target.value);
+            renderRoomUI();
+        });
+        document.getElementById('roomTargetScoreSelect').addEventListener('change', (e) => {
+            if (currentRoom) currentRoom.targetScore = parseInt(e.target.value);
+        });
+        document.getElementById('roomDurationSelect').addEventListener('change', (e) => {
+            if (currentRoom) currentRoom.duration = parseInt(e.target.value);
+        });
+
+        document.getElementById('copyRoomCodeBtn').addEventListener('click', () => {
+            if (currentRoom) copyTextFallback(currentRoom.code, `Đã sao chép mã phòng: ${currentRoom.code}`);
+        });
+        document.getElementById('copyRoomLinkBtn').addEventListener('click', () => {
+            if (!currentRoom) return;
+            const url = `${window.location.origin}${window.location.pathname}?room=${currentRoom.code}`;
+            copyTextFallback(url, 'Đã sao chép link mời phòng!');
+        });
+        document.getElementById('leaveRoomBtn').addEventListener('click', () => {
+            currentRoom = null;
+            setScreen('lobby');
+        });
+        document.getElementById('startMatchBtn').addEventListener('click', startMatch);
+        document.getElementById('backToRoomBtn').addEventListener('click', () => {
+            setScreen('room');
+            renderRoomUI();
+        });
+        document.getElementById('playAgainBtn').addEventListener('click', () => {
+            setScreen('room');
+            renderRoomUI();
+        });
+
+        // ================== 7. KHỞI TẠO & VÒNG LẶP GAME 2D ==================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function createEntity(p) {
+            const sp = TEAM_SPAWNS[p.team] || TEAM_SPAWNS[0];
+            return {
+                id: p.id,
+                name: p.name,
+                team: p.team,
+                isBot: p.isBot,
+                x: sp.x + (Math.random() - 0.5) * 90,
+                y: sp.y + (Math.random() - 0.5) * 90,
+                radius: 16,
+                angle: 0,
+                hp: 100,
+                maxHp: 100,
+                alive: true,
+                respawnTimer: 0,
+                money: 800,
+                kills: 0,
+                deaths: 0,
+                weapon: p.isBot ? (Math.random() > 0.4 ? 'rifle' : 'pistol') : 'pistol',
+                ownedWeapons: p.isBot ? { knife: true, pistol: true, rifle: true, shotgun: true } : { knife: true, pistol: true, rifle: false, shotgun: false },
+                ammo: {
+                    pistol: { mag: 12, reserve: 60 },
+                    rifle: { mag: 30, reserve: 120 },
+                    shotgun: { mag: 6, reserve: 30 }
+                },
+                reloading: false,
+                reloadEnd: 0,
+                lastShot: 0,
+                aiMoveTimer: 0,
+                aiDirX: 0,
+                aiDirY: 0,
+                muzzleFlash: 0
+            };
+        }
+
+        function startMatch() {
+            if (!currentRoom) return;
+            SoundFX.init();
+            entities = currentRoom.players.map(createEntity);
+            bullets = [];
+            particles = [];
+            teamScores = [0, 0, 0, 0];
+            matchTimeLeft = currentRoom.duration;
+            document.getElementById('killFeed').innerHTML = '';
+            document.getElementById('sbRoomCode').textContent = currentRoom.code;
+            setScreen('playing');
+            updateHUD();
+            showToast('Trận đấu bắt đầu! Nhấn B để mở Shop.', 'success');
+        }
+
+        function getMe() {
+            return entities.find(e => e.id === myId);
+        }
+
+        // Va chạm tường
+        function isSolidTile(col, row) {
+            if (col < 0 || row < 0 || col >= MAP_COLS || row >= MAP_ROWS) return true;
+            return MAP_DATA[row][col] !== '0';
+        }
+
+        function moveWithCollision(ent, dx, dy) {
+            const r = ent.radius;
+            // Trục X
+            let nx = ent.x + dx;
+            if (!isSolidTile(Math.floor((nx - r) / TILE), Math.floor((ent.y - r) / TILE)) &&
+                !isSolidTile(Math.floor((nx + r) / TILE), Math.floor((ent.y - r) / TILE)) &&
+                !isSolidTile(Math.floor((nx - r) / TILE), Math.floor((ent.y + r) / TILE)) &&
+                !isSolidTile(Math.floor((nx + r) / TILE), Math.floor((ent.y + r) / TILE))) {
+                ent.x = nx;
+            }
+            // Trục Y
+            let ny = ent.y + dy;
+            if (!isSolidTile(Math.floor((ent.x - r) / TILE), Math.floor((ny - r) / TILE)) &&
+                !isSolidTile(Math.floor((ent.x + r) / TILE), Math.floor((ny - r) / TILE)) &&
+                !isSolidTile(Math.floor((ent.x - r) / TILE), Math.floor((ny + r) / TILE)) &&
+                !isSolidTile(Math.floor((ent.x + r) / TILE), Math.floor((ny + r) / TILE))) {
+                ent.y = ny;
+            }
+        }
+
+        function spawnParticles(x, y, color, count = 6, speed = 4) {
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = (0.3 + Math.random() * 0.8) * speed;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    life: 0.2 + Math.random() * 0.25,
+                    color,
+                    size: 3 + Math.random() * 4
+                });
+            }
+        }
+
+        function fireWeapon(ent) {
+            if (!ent.alive || ent.reloading) return;
+            const w = WEAPONS[ent.weapon];
+            const now = performance.now();
+            if (now - ent.lastShot < w.fireRate) return;
+
+            if (ent.weapon === 'knife') {
+                ent.lastShot = now;
+                if (ent.id === myId || Math.hypot(ent.x - (getMe()?.x || 0), ent.y - (getMe()?.y || 0)) < 450) {
+                    SoundFX.shoot('knife');
+                }
+                // Đánh cận chiến
+                entities.forEach(target => {
+                    if (!target.alive || target.team === ent.team) return;
+                    const dist = Math.hypot(target.x - ent.x, target.y - ent.y);
+                    if (dist <= w.range + target.radius) {
+                        damageEntity(target, ent, w.damage, 'DAO');
+                    }
+                });
+                return;
+            }
+
+            const ammoObj = ent.ammo[ent.weapon];
+            if (ammoObj.mag <= 0) {
+                startReload(ent);
+                return;
+            }
+
+            ammoObj.mag--;
+            ent.lastShot = now;
+            ent.muzzleFlash = 0.08;
+
+            const me = getMe();
+            if (ent.id === myId || (me && Math.hypot(ent.x - me.x, ent.y - me.y) < 650)) {
+                SoundFX.shoot(ent.weapon);
+            }
+
+            for (let i = 0; i < w.pellets; i++) {
+                const spread = (Math.random() - 0.5) * w.spread;
+                const ang = ent.angle + spread;
+                bullets.push({
+                    x: ent.x + Math.cos(ent.angle) * 20,
+                    y: ent.y + Math.sin(ent.angle) * 20,
+                    vx: Math.cos(ang) * w.speed,
+                    vy: Math.sin(ang) * w.speed,
+                    ownerId: ent.id,
+                    team: ent.team,
+                    damage: w.damage,
+                    weaponName: w.name,
+                    color: w.color,
+                    dist: 0,
+                    maxDist: w.range
+                });
+            }
+
+            if (ammoObj.mag === 0) startReload(ent);
+        }
+
+        function startReload(ent) {
+            if (ent.reloading || ent.weapon === 'knife') return;
+            const ammoObj = ent.ammo[ent.weapon];
+            const w = WEAPONS[ent.weapon];
+            if (ammoObj.mag >= w.magSize || ammoObj.reserve <= 0) return;
+            ent.reloading = true;
+            ent.reloadEnd = performance.now() + w.reloadTime;
+            if (ent.id === myId) SoundFX.reload();
+        }
+
+        function damageEntity(target, attacker, dmg, weaponLabel) {
+            if (!target.alive) return;
+            target.hp -= dmg;
+            spawnParticles(target.x, target.y, '#ef4444', 5, 3);
+            if (attacker.id === myId) SoundFX.hit();
+
+            if (target.hp <= 0) {
+                target.hp = 0;
+                target.alive = false;
+                target.deaths++;
+                target.respawnTimer = 3.0;
+                attacker.kills++;
+                attacker.money += 300;
+                teamScores[attacker.team]++;
+                spawnParticles(target.x, target.y, TEAMS[target.team].color, 16, 5);
+                if (attacker.id === myId) SoundFX.kill();
+                addKillFeed(attacker, target, weaponLabel);
+
+                // Kiểm tra thắng trận
+                if (currentRoom && teamScores[attacker.team] >= currentRoom.targetScore) {
+                    endMatch(attacker.team);
+                }
+            }
+        }
+
+        function addKillFeed(attacker, victim, weaponLabel) {
+            const feed = document.getElementById('killFeed');
+            const row = document.createElement('div');
+            row.className = 'bg-slate-950/85 border border-slate-700 rounded px-2.5 py-1 text-[11px] font-bold flex items-center gap-1.5';
+            row.innerHTML = `
+                <span style="color:${TEAMS[attacker.team].light}">${attacker.name}</span>
+                <span class="text-slate-400">[${weaponLabel}]</span>
+                <span style="color:${TEAMS[victim.team].light}">${victim.name}</span>
+            `;
+            feed.prepend(row);
+            if (feed.children.length > 5) feed.lastChild.remove();
+            setTimeout(() => row.remove(), 5000);
+        }
+
+        function endMatch(winningTeamId) {
+            setScreen('ended');
+            const t = TEAMS[winningTeamId];
+            document.getElementById('winnerText').innerHTML = `Đội chiến thắng: <span style="color:${t.color}">${t.name}</span> (${teamScores[winningTeamId]} Kills)`;
+        }
+
+        // Shop
+        window.buyItem = (item) => {
+            const me = getMe();
+            if (!me) return;
+            if (item === 'rifle') {
+                if (me.money < 1200) return showToast('Không đủ tiền! Cần $1200', 'warn');
+                me.money -= 1200;
+                me.ownedWeapons.rifle = true;
+                me.weapon = 'rifle';
+                me.ammo.rifle = { mag: 30, reserve: 120 };
+                SoundFX.buy();
+                showToast('Đã mua AK-47!', 'success');
+            } else if (item === 'shotgun') {
+                if (me.money < 900) return showToast('Không đủ tiền! Cần $900', 'warn');
+                me.money -= 900;
+                me.ownedWeapons.shotgun = true;
+                me.weapon = 'shotgun';
+                me.ammo.shotgun = { mag: 6, reserve: 30 };
+                SoundFX.buy();
+                showToast('Đã mua Shotgun!', 'success');
+            } else if (item === 'ammo') {
+                if (me.money < 200) return showToast('Không đủ tiền! Cần $200', 'warn');
+                me.money -= 200;
+                me.ammo.pistol.reserve = 80;
+                me.ammo.rifle.reserve = 150;
+                me.ammo.shotgun.reserve = 40;
+                SoundFX.buy();
+                showToast('Đã mua đầy đạn!', 'success');
+            } else if (item === 'medkit') {
+                if (me.money < 300) return showToast('Không đủ tiền! Cần $300', 'warn');
+                me.money -= 300;
+                me.hp = me.maxHp;
+                SoundFX.buy();
+                showToast('Đã hồi đầy 100 HP!', 'success');
+            }
+            updateHUD();
+        };
+
+        function toggleShop() {
+            if (gameState !== 'playing') return;
+            const modal = document.getElementById('shopModal');
+            const isHidden = modal.classList.contains('hidden');
+            modal.classList.toggle('hidden', !isHidden);
+            modal.classList.toggle('flex', isHidden);
+            const me = getMe();
+            if (me) document.getElementById('shopMoney').textContent = `$${me.money}`;
+        }
+        document.getElementById('openShopBtn').addEventListener('click', toggleShop);
+        document.getElementById('closeShopBtn').addEventListener('click', toggleShop);
+
+        // Input listeners
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            keys[k] = true;
+            if (gameState === 'playing') {
+                const me = getMe();
+                if (k === 'b') { toggleShop(); }
+                if (k === 'escape') {
+                    document.getElementById('shopModal').classList.add('hidden');
+                    document.getElementById('shopModal').classList.remove('flex');
+                }
+                if (k === 'tab') {
+                    e.preventDefault();
+                    renderScoreboard();
+                    document.getElementById('scoreboardOverlay').classList.remove('hidden');
+                    document.getElementById('scoreboardOverlay').classList.add('flex');
+                }
+                if (me) {
+                    if (k === 'r') startReload(me);
+                    if (k === '1') me.weapon = 'knife';
+                    if (k === '2') me.weapon = 'pistol';
+                    if (k === '3' && me.ownedWeapons.rifle) me.weapon = 'rifle';
+                    if (k === '4' && me.ownedWeapons.shotgun) me.weapon = 'shotgun';
+                }
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            const k = e.key.toLowerCase();
+            keys[k] = false;
+            if (k === 'tab') {
+                document.getElementById('scoreboardOverlay').classList.add('hidden');
+                document.getElementById('scoreboardOverlay').classList.remove('flex');
+            }
+        });
+        canvas.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+        canvas.addEventListener('mousedown', (e) => { if (e.button === 0) mouse.down = true; });
+        window.addEventListener('mouseup', () => { mouse.down = false; });
+
+        // Nút đổi súng trên UI
+        document.querySelectorAll('#weaponBar button[data-weapon]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const me = getMe();
+                const w = btn.dataset.weapon;
+                if (me && me.ownedWeapons[w]) me.weapon = w;
+            });
+        });
+
+        // Điều khiển cảm ứng mobile
+        document.querySelectorAll('.touch-btn').forEach(btn => {
+            const k = btn.dataset.key;
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[k] = true; });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[k] = false; });
+        });
+
+        // Cập nhật logic
+        function update(dt) {
+            if (gameState !== 'playing') return;
+
+            // Đếm ngược thời gian trận
+            timerAccumulator += dt;
+            if (timerAccumulator >= 1) {
+                timerAccumulator -= 1;
+                matchTimeLeft--;
+                if (matchTimeLeft <= 0) {
+                    let bestTeam = 0;
+                    for (let i = 1; i < (currentRoom?.teamCount || 2); i++) {
+                        if (teamScores[i] > teamScores[bestTeam]) bestTeam = i;
+                    }
+                    endMatch(bestTeam);
+                    return;
+                }
+            }
+
+            const now = performance.now();
+            entities.forEach(ent => {
+                if (ent.muzzleFlash > 0) ent.muzzleFlash -= dt;
+
+                // Hồi sinh
+                if (!ent.alive) {
+                    ent.respawnTimer -= dt;
+                    if (ent.respawnTimer <= 0) {
+                        const sp = TEAM_SPAWNS[ent.team] || TEAM_SPAWNS[0];
+                        ent.x = sp.x + (Math.random() - 0.5) * 90;
+                        ent.y = sp.y + (Math.random() - 0.5) * 90;
+                        ent.hp = ent.maxHp;
+                        ent.alive = true;
+                        ent.reloading = false;
+                        if (ent.ammo.pistol.mag === 0) ent.ammo.pistol.mag = 12;
+                    }
+                    return;
+                }
+
+                // Hoàn tất nạp đạn
+                if (ent.reloading && now >= ent.reloadEnd) {
+                    const w = WEAPONS[ent.weapon];
+                    const ammoObj = ent.ammo[ent.weapon];
+                    const need = w.magSize - ammoObj.mag;
+                    const take = Math.min(need, ammoObj.reserve);
+                    ammoObj.mag += take;
+                    ammoObj.reserve -= take;
+                    ent.reloading = false;
+                }
+
+                if (ent.id === myId) {
+                    let mx = 0, my = 0;
+                    if (keys['w'] || keys['arrowup']) my -= 1;
+                    if (keys['s'] || keys['arrowdown']) my += 1;
+                    if (keys['a'] || keys['arrowleft']) mx -= 1;
+                    if (keys['d'] || keys['arrowright']) mx += 1;
+                    if (mx !== 0 && my !== 0) { mx *= 0.7071; my *= 0.7071; }
+                    const speed = 220 * dt;
+                    moveWithCollision(ent, mx * speed, my * speed);
+
+                    mouse.worldX = mouse.x + camera.x;
+                    mouse.worldY = mouse.y + camera.y;
+                    ent.angle = Math.atan2(mouse.worldY - ent.y, mouse.worldX - ent.x);
+
+                    if (mouse.down && document.getElementById('shopModal').classList.contains('hidden')) {
+                        fireWeapon(ent);
+                    }
+                } else if (ent.isBot) {
+                    // AI Bot cơ bản
+                    let nearest = null;
+                    let bestDist = Infinity;
+                    entities.forEach(other => {
+                        if (!other.alive || other.team === ent.team) return;
+                        const d = Math.hypot(other.x - ent.x, other.y - ent.y);
+                        if (d < bestDist) { bestDist = d; nearest = other; }
+                    });
+
+                    ent.aiMoveTimer -= dt;
+                    if (ent.aiMoveTimer <= 0) {
+                        ent.aiMoveTimer = 0.8 + Math.random() * 1.2;
+                        const ang = Math.random() * Math.PI * 2;
+                        ent.aiDirX = Math.cos(ang);
+                        ent.aiDirY = Math.sin(ang);
+                    }
+
+                    if (nearest) {
+                        ent.angle = Math.atan2(nearest.y - ent.y, nearest.x - ent.x);
+                        const moveSpeed = 125 * dt;
+                        if (bestDist > 220) {
+                            moveWithCollision(ent, Math.cos(ent.angle) * moveSpeed, Math.sin(ent.angle) * moveSpeed);
+                        } else {
+                            moveWithCollision(ent, ent.aiDirX * moveSpeed * 0.7, ent.aiDirY * moveSpeed * 0.7);
+                        }
+                        if (bestDist < 420 && Math.random() < 0.08) {
+                            fireWeapon(ent);
+                        }
+                    } else {
+                        moveWithCollision(ent, ent.aiDirX * 90 * dt, ent.aiDirY * 90 * dt);
+                    }
+                }
+            });
+
+            // Cập nhật đạn
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.x += b.vx;
+                b.y += b.vy;
+                b.dist += Math.hypot(b.vx, b.vy);
+
+                if (b.dist > b.maxDist || isSolidTile(Math.floor(b.x / TILE), Math.floor(b.y / TILE))) {
+                    spawnParticles(b.x, b.y, '#cbd5e1', 3, 2);
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                let hit = false;
+                for (let j = 0; j < entities.length; j++) {
+                    const target = entities[j];
+                    if (!target.alive || target.team === b.team) continue;
+                    if (Math.hypot(target.x - b.x, target.y - b.y) <= target.radius + 3) {
+                        const attacker = entities.find(e => e.id === b.ownerId);
+                        if (attacker) damageEntity(target, attacker, b.damage, b.weaponName);
+                        hit = true;
+                        break;
+                    }
+                }
+                if (hit) bullets.splice(i, 1);
+            }
+
+            // Cập nhật hạt hiệu ứng
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            // Camera theo người chơi
+            const me = getMe();
+            if (me) {
+                camera.x = me.x - canvas.width / 2;
+                camera.y = me.y - canvas.height / 2;
+                camera.x = Math.max(0, Math.min(MAP_W - canvas.width, camera.x));
+                camera.y = Math.max(0, Math.min(MAP_H - canvas.height, camera.y));
+            }
+
+            updateHUD();
+        }
+
+        function updateHUD() {
+            const me = getMe();
+            if (me) {
+                document.getElementById('hudHp').textContent = Math.ceil(me.hp);
+                document.getElementById('hudHpBar').style.width = `${Math.max(0, (me.hp / me.maxHp) * 100)}%`;
+                document.getElementById('hudMoney').textContent = `$${me.money}`;
+                document.getElementById('hudWeaponName').textContent = me.reloading ? 'ĐANG NẠP ĐẠN...' : WEAPONS[me.weapon].name;
+                document.getElementById('hudAmmo').textContent = me.weapon === 'knife' ? '∞' : `${me.ammo[me.weapon].mag} / ${me.ammo[me.weapon].reserve}`;
+
+                const respOverlay = document.getElementById('respawnOverlay');
+                respOverlay.classList.toggle('hidden', me.alive);
+                if (!me.alive) {
+                    document.getElementById('respawnTimer').textContent = Math.ceil(me.respawnTimer);
+                }
+
+                // Highlight vũ khí đang cầm
+                document.querySelectorAll('#weaponBar button[data-weapon]').forEach(btn => {
+                    const w = btn.dataset.weapon;
+                    const active = me.weapon === w;
+                    const owned = me.ownedWeapons[w];
+                    btn.className = `px-2.5 py-1 rounded text-xs font-bold border ${active ? 'bg-emerald-500 text-slate-950 border-emerald-300' : (owned ? 'bg-slate-900/85 text-white border-slate-600' : 'bg-slate-900/40 text-slate-600 border-slate-800')}`;
+                });
+            }
+
+            // Điểm số các đội
+            const tc = currentRoom?.teamCount || 2;
+            document.getElementById('hudTeamScores').innerHTML = TEAMS.slice(0, tc).map(t =>
+                `<span style="color:${t.color}">${t.short}: ${teamScores[t.id]}</span>`
+            ).join('<span class="text-slate-600">|</span>');
+
+            const mins = Math.floor(matchTimeLeft / 60).toString().padStart(2, '0');
+            const secs = (matchTimeLeft % 60).toString().padStart(2, '0');
+            document.getElementById('hudTimer').textContent = `${mins}:${secs}`;
+        }
+
+        function renderScoreboard() {
+            const box = document.getElementById('scoreboardContent');
+            const tc = currentRoom?.teamCount || 2;
+            box.innerHTML = TEAMS.slice(0, tc).map(t => {
+                const members = entities.filter(e => e.team === t.id).sort((a, b) => b.kills - a.kills);
+                return `
+                <div class="bg-slate-900 rounded-lg border-2 p-3" style="border-color:${t.color}">
+                    <div class="flex justify-between font-bold text-sm pb-2 mb-2 border-b border-slate-800">
+                        <span style="color:${t.color}">${t.name}</span>
+                        <span>${teamScores[t.id]} Kills</span>
+                    </div>
+                    <table class="w-full text-xs">
+                        <tr class="text-slate-400 text-left"><th>Tên</th><th class="text-right">K</th><th class="text-right">D</th></tr>
+                        ${members.map(m => `
+                            <tr class="${m.id === myId ? 'text-emerald-300 font-bold' : 'text-white'}">
+                                <td class="py-1">${m.isBot ? '🤖 ' : ''}${m.name}</td>
+                                <td class="text-right">${m.kills}</td>
+                                <td class="text-right">${m.deaths}</td>
+                            </tr>
+                        `).join('')}
+                    </table>
+                </div>`;
+            }).join('');
+        }
+
+        // Vẽ đồ họa khối vuông Minecraft
+        function drawMap() {
+            const startCol = Math.max(0, Math.floor(camera.x / TILE));
+            const endCol = Math.min(MAP_COLS - 1, Math.ceil((camera.x + canvas.width) / TILE));
+            const startRow = Math.max(0, Math.floor(camera.y / TILE));
+            const endRow = Math.min(MAP_ROWS - 1, Math.ceil((camera.y + canvas.height) / TILE));
+
+            for (let r = startRow; r <= endRow; r++) {
+                for (let c = startCol; c <= endCol; c++) {
+                    const x = c * TILE - camera.x;
+                    const y = r * TILE - camera.y;
+                    const cell = MAP_DATA[r][c];
+
+                    // Nền cỏ khối vuông xen kẽ
+                    ctx.fillStyle = (r + c) % 2 === 0 ? '#3f6212' : '#365314';
+                    ctx.fillRect(x, y, TILE, TILE);
+
+                    if (cell === '1') {
+                        // Tường gạch đá
+                        ctx.fillStyle = '#475569';
+                        ctx.fillRect(x, y, TILE, TILE);
+                        ctx.fillStyle = '#64748b';
+                        ctx.fillRect(x + 2, y + 2, TILE - 4, 18);
+                        ctx.fillRect(x + 2, y + 24, 20, 20);
+                        ctx.fillRect(x + 26, y + 24, 20, 20);
+                        ctx.strokeStyle = '#1e293b';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(x, y, TILE, TILE);
+                    } else if (cell === '2') {
+                        // Thùng gỗ Minecraft
+                        ctx.fillStyle = '#92400e';
+                        ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+                        ctx.fillStyle = '#b45309';
+                        ctx.fillRect(x + 6, y + 6, TILE - 12, TILE - 12);
+                        ctx.strokeStyle = '#451a03';
+                        ctx.lineWidth = 3;
+                        ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4);
+                        ctx.beginPath();
+                        ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + TILE - 4, y + TILE - 4);
+                        ctx.stroke();
+                    } else if (cell === '3') {
+                        // Thùng sắt
+                        ctx.fillStyle = '#334155';
+                        ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+                        ctx.fillStyle = '#94a3b8';
+                        ctx.fillRect(x + 6, y + 6, TILE - 12, TILE - 12);
+                        ctx.strokeStyle = '#0f172a';
+                        ctx.lineWidth = 3;
+                        ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4);
+                    }
+                }
+            }
+        }
+
+        function drawEntities() {
+            entities.forEach(ent => {
+                if (!ent.alive) return;
+                const sx = ent.x - camera.x;
+                const sy = ent.y - camera.y;
+                const t = TEAMS[ent.team];
+
+                ctx.save();
+                ctx.translate(sx, sy);
+
+                // Bóng dưới chân
+                ctx.fillStyle = 'rgba(0,0,0,0.35)';
+                ctx.fillRect(-16, -12, 32, 30);
+
+                ctx.rotate(ent.angle);
+
+                // Thân khối vuông Minecraft (Áo theo màu Team)
+                ctx.fillStyle = t.color;
+                ctx.fillRect(-14, -14, 28, 28);
+                ctx.strokeStyle = t.dark;
+                ctx.lineWidth = 3;
+                ctx.strokeRect(-14, -14, 28, 28);
+
+                // Đầu vuông (da Steve)
+                ctx.fillStyle = '#d6a57a';
+                ctx.fillRect(-9, -9, 18, 18);
+                // Tóc / mũ
+                ctx.fillStyle = t.dark;
+                ctx.fillRect(-9, -9, 8, 18);
+                // Mắt
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(3, -5, 3, 3);
+                ctx.fillRect(3, 2, 3, 3);
+
+                // Súng
+                ctx.fillStyle = ent.weapon === 'knife' ? '#cbd5e1' : '#1e293b';
+                const gunLen = ent.weapon === 'knife' ? 16 : (ent.weapon === 'rifle' ? 28 : 22);
+                ctx.fillRect(10, 4, gunLen, 6);
+
+                // Tia lửa đầu nòng
+                if (ent.muzzleFlash > 0) {
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(12 + gunLen, 7, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+
+                // Thanh máu & tên trên đầu
+                const hpPct = Math.max(0, ent.hp / ent.maxHp);
+                ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                ctx.fillRect(sx - 20, sy - 30, 40, 6);
+                ctx.fillStyle = hpPct > 0.45 ? '#22c55e' : '#ef4444';
+                ctx.fillRect(sx - 19, sy - 29, 38 * hpPct, 4);
+
+                ctx.font = 'bold 11px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(ent.name, sx, sy - 34);
+            });
+        }
+
+        function drawBulletsAndParticles() {
+            bullets.forEach(b => {
+                ctx.fillStyle = b.color;
+                ctx.fillRect(b.x - camera.x - 3, b.y - camera.y - 3, 6, 6);
+            });
+            particles.forEach(p => {
+                ctx.globalAlpha = Math.max(0, p.life * 2);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x - camera.x, p.y - camera.y, p.size, p.size);
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        function gameLoop(ts) {
+            const dt = Math.min(0.05, (ts - lastFrameTime) / 1000 || 0.016);
+            lastFrameTime = ts;
+
+            if (gameState === 'playing') {
+                update(dt);
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                drawMap();
+                drawBulletsAndParticles();
+                drawEntities();
+            } else {
+                // Nền động nhẹ khi ở sảnh
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = () => {
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
